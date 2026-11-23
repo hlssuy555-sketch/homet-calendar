@@ -11,6 +11,7 @@
   var view = { year: 2026, month: 11 }; // 달력에 보이는 달
   var selectedKey = null;
   var deferredPrompt = null;
+  var sheetHasSets = false;      // 지금 열린 시트에 체크할 세트가 있는지 (빠른 타이머 버튼 노출용)
 
   var todayDate = new Date();
   var todayKey = keyOf(todayDate.getFullYear(), todayDate.getMonth() + 1, todayDate.getDate());
@@ -329,6 +330,7 @@
   /* ---------- 상세 시트 ---------- */
   function openSheet(k) {
     selectedKey = k;
+    closeRestTimer();      // 다른 날짜를 열면 이전 타이머는 정리
     renderSheet();
     var sheet = $('sheet');
     var back = $('sheet-backdrop');
@@ -342,6 +344,7 @@
   }
 
   function closeSheet() {
+    closeRestTimer();
     var sheet = $('sheet');
     var back = $('sheet-backdrop');
     sheet.classList.remove('show');
@@ -441,6 +444,8 @@
     }
 
     $('set-progress').textContent = items.length ? (doneSets + '/' + totalSets + ' 세트') : '';
+    sheetHasSets = items.length > 0;
+    syncTimerChrome();
 
     var note = $('record-note');
     if (st === 'done' && rec && rec.workout) {
@@ -461,9 +466,13 @@
     // 세트 체크
     Array.prototype.forEach.call(list.querySelectorAll('.set-dot'), function (dot) {
       dot.addEventListener('click', function () {
+        primeAudio();   // 사용자 클릭 안에서 오디오 잠금 해제 (모바일 자동재생 차단 회피)
         var itemId = dot.getAttribute('data-item');
         var idx = Number(dot.getAttribute('data-set'));
-        toggleSet(k, itemId, idx, menu);
+        var item = null;
+        ((menu && menu.items) || []).forEach(function (it) { if (it.id === itemId) item = it; });
+        var res = toggleSet(k, itemId, idx, menu);
+        afterSetToggle(res, item, idx);
       });
     });
   }
@@ -472,6 +481,7 @@
     var rec = JSON.parse(JSON.stringify(recordFor(k) || {}));
     if (!rec.sets) rec.sets = {};
     var arr = rec.sets[itemId] || [];
+    var wasOn = !!arr[idx];
     arr[idx] = !arr[idx];
     rec.sets[itemId] = arr;
 
@@ -499,6 +509,7 @@
     renderSheet();
     renderHeader();
     renderCalendar();
+    return { wasOn: wasOn, allDone: total > 0 && done === total, done: done, total: total };
   }
 
   function stamp() {
@@ -531,6 +542,294 @@
     renderTodayCard();
   }
 
+  /* ---------- 40초 휴식 타이머 ---------- */
+  var REST_SECONDS = 40;
+  var SOUND_KEY = 'homet.timer.sound';
+  var NOTIFY_ASKED_KEY = 'homet.timer.notify.asked';
+
+  var restTimer = {
+    state: 'idle',          // idle | running | done
+    startAt: 0,
+    endAt: 0,
+    spanMs: REST_SECONDS * 1000,
+    label: '휴식 40초',
+    lastLabel: '휴식 40초',
+    soundOn: true,
+    ticker: null,
+    audio: null
+  };
+
+  var toastTimer = null;
+
+  function loadTimerPrefs() {
+    try {
+      if (localStorage.getItem(SOUND_KEY) === 'off') restTimer.soundOn = false;
+    } catch (e) {}
+  }
+
+  function saveTimerPrefs() {
+    try { localStorage.setItem(SOUND_KEY, restTimer.soundOn ? 'on' : 'off'); } catch (e) {}
+  }
+
+  function formatLeft(ms) {
+    var secs = Math.max(0, Math.ceil(ms / 1000));
+    return pad(Math.floor(secs / 60)) + ':' + pad(secs % 60);
+  }
+
+  /* --- 소리 (Web Audio, 외부 파일 없음) --- */
+  function getAudioCtx() {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    if (!restTimer.audio) {
+      try { restTimer.audio = new AC(); } catch (e) { restTimer.audio = null; }
+    }
+    return restTimer.audio;
+  }
+
+  /** 세트 버튼 클릭(사용자 제스처) 안에서 호출해 오디오를 미리 열어 둔다 */
+  function primeAudio() {
+    var ctx = getAudioCtx();
+    if (!ctx) return;
+    try { if (ctx.state === 'suspended') ctx.resume().catch(function () {}); } catch (e) {}
+  }
+
+  function playRestChime() {
+    if (!restTimer.soundOn) return;
+    var ctx = getAudioCtx();
+    if (!ctx) return;
+    var run = function () {
+      try {
+        var t0 = ctx.currentTime + 0.03;
+        var tones = [[880, 0], [1108.73, 0.19], [1318.51, 0.38]];
+        tones.forEach(function (tone, i) {
+          var osc = ctx.createOscillator();
+          var gain = ctx.createGain();
+          var at = t0 + tone[1];
+          osc.type = i === 2 ? 'sine' : 'triangle';
+          osc.frequency.setValueAtTime(tone[0], at);
+          gain.gain.setValueAtTime(0.0001, at);
+          gain.gain.exponentialRampToValueAtTime(0.22, at + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.28);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(at);
+          osc.stop(at + 0.32);
+        });
+      } catch (e) {}
+    };
+    if (ctx.state === 'suspended') {
+      try { ctx.resume().then(run).catch(function () { run(); }); } catch (e) { run(); }
+    } else {
+      run();
+    }
+  }
+
+  function buzzRestDone() {
+    try { if (navigator.vibrate) navigator.vibrate([220, 100, 220, 100, 280]); } catch (e) {}
+  }
+
+  /* --- 알림 (권한이 있을 때만) --- */
+  function refreshNotifyBtn() {
+    var btn = $('rest-notify');
+    if (!btn) return;
+    var supported = ('Notification' in window);
+    btn.hidden = !(supported && Notification.permission === 'default');
+  }
+
+  function requestNotifyPermission() {
+    if (!('Notification' in window)) return;
+    try {
+      var p = Notification.requestPermission(function (perm) { afterNotifyPermission(perm); });
+      if (p && typeof p.then === 'function') p.then(afterNotifyPermission).catch(function () {});
+    } catch (e) {}
+  }
+
+  function afterNotifyPermission(perm) {
+    try { localStorage.setItem(NOTIFY_ASKED_KEY, perm || 'dismissed'); } catch (e) {}
+    refreshNotifyBtn();
+    if (perm === 'granted') showToast('알림을 켰어요. 휴식이 끝나면 알려드릴게요.');
+  }
+
+  function notifyRestDone() {
+    if (!('Notification' in window)) return;
+    if (Notification.permission !== 'granted') return;
+    var title = '휴식 끝! 다음 세트 시작 💪';
+    var opts = {
+      body: restTimer.lastLabel || '40초 휴식이 끝났어요',
+      icon: './icon-192.png',
+      badge: './icon-192.png',
+      tag: 'homet-rest-timer',
+      renotify: true
+    };
+    var plain = function () { try { new Notification(title, opts); } catch (e) {} };
+    if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) {
+      navigator.serviceWorker.getRegistration().then(function (reg) {
+        if (reg && reg.showNotification) {
+          try { reg.showNotification(title, opts); return; } catch (e) {}
+        }
+        plain();
+      }).catch(plain);
+    } else {
+      plain();
+    }
+  }
+
+  /* --- 패널 표시/계산 --- */
+  function syncTimerChrome() {
+    var panel = $('rest-timer');
+    var quick = $('timer-quick');
+    if (!panel || !quick) return;
+    quick.hidden = !panel.hidden || !sheetHasSets;
+  }
+
+  function paintRestTimer(leftMs) {
+    var left = Math.max(0, leftMs);
+    var secs = Math.ceil(left / 1000);
+    $('rest-time').textContent = formatLeft(left);
+    var pct = restTimer.spanMs > 0 ? Math.min(100, (left / restTimer.spanMs) * 100) : 0;
+    $('rest-bar-fill').style.width = pct + '%';
+    var maxSecs = Math.max(1, Math.round(restTimer.spanMs / 1000));
+    $('rest-bar').setAttribute('aria-valuemax', String(maxSecs));
+    $('rest-bar').setAttribute('aria-valuenow', String(Math.min(secs, maxSecs)));
+  }
+
+  function updateRestTimer() {
+    if (restTimer.state !== 'running') return;
+    var left = restTimer.endAt - Date.now();
+    if (left <= 0) {
+      completeRestTimer();
+      return;
+    }
+    paintRestTimer(left);
+  }
+
+  function startTicker() {
+    stopTicker();
+    restTimer.ticker = setInterval(updateRestTimer, 200);
+  }
+
+  function stopTicker() {
+    if (restTimer.ticker) { clearInterval(restTimer.ticker); restTimer.ticker = null; }
+  }
+
+  function startRestTimer(seconds, label) {
+    var now = Date.now();
+    restTimer.state = 'running';
+    restTimer.startAt = now;
+    restTimer.endAt = now + seconds * 1000;
+    restTimer.spanMs = seconds * 1000;
+    restTimer.label = label || '휴식 40초';
+    restTimer.lastLabel = restTimer.label;
+
+    var panel = $('rest-timer');
+    panel.hidden = false;
+    panel.classList.remove('is-done');
+    panel.classList.add('is-open');
+    $('rest-timer-label').textContent = restTimer.label;
+    $('rest-plus').hidden = false;
+    $('rest-skip').hidden = false;
+    $('rest-again').hidden = true;
+    paintRestTimer(seconds * 1000);
+    refreshNotifyBtn();
+    paintSoundBtn();
+    syncTimerChrome();
+    startTicker();
+  }
+
+  function completeRestTimer() {
+    restTimer.state = 'done';
+    stopTicker();
+    var panel = $('rest-timer');
+    if (!panel.hidden) panel.classList.add('is-done');
+    $('rest-time').textContent = '00:00';
+    $('rest-timer-label').textContent = '휴식 끝! 다음 세트 시작 💪';
+    $('rest-bar-fill').style.width = '0%';
+    $('rest-bar').setAttribute('aria-valuenow', '0');
+    $('rest-plus').hidden = true;
+    $('rest-skip').hidden = true;
+    $('rest-again').hidden = false;
+    $('rest-again').textContent = '다시 ' + REST_SECONDS + '초';
+    playRestChime();
+    buzzRestDone();
+    notifyRestDone();
+  }
+
+  function extendRestTimer(extraSeconds) {
+    var panel = $('rest-timer');
+    if (restTimer.state === 'done') {
+      var now = Date.now();
+      restTimer.state = 'running';
+      restTimer.startAt = now;
+      restTimer.endAt = now + extraSeconds * 1000;
+      restTimer.spanMs = extraSeconds * 1000;
+      panel.classList.remove('is-done');
+      panel.hidden = false;
+      $('rest-timer-label').textContent = restTimer.label;
+      $('rest-plus').hidden = false;
+      $('rest-skip').hidden = false;
+      $('rest-again').hidden = true;
+      paintRestTimer(extraSeconds * 1000);
+      syncTimerChrome();
+      startTicker();
+      return;
+    }
+    if (restTimer.state !== 'running') return;
+    restTimer.endAt += extraSeconds * 1000;
+    paintRestTimer(restTimer.endAt - Date.now());
+  }
+
+  function closeRestTimer() {
+    restTimer.state = 'idle';
+    stopTicker();
+    var panel = $('rest-timer');
+    if (!panel) return;
+    panel.hidden = true;
+    panel.classList.remove('is-done', 'is-open');
+    syncTimerChrome();
+  }
+
+  function paintSoundBtn() {
+    var b = $('rest-sound');
+    if (!b) return;
+    b.textContent = restTimer.soundOn ? '🔔' : '🔕';
+    b.classList.toggle('is-off', !restTimer.soundOn);
+    b.setAttribute('aria-pressed', restTimer.soundOn ? 'true' : 'false');
+    b.setAttribute('aria-label', restTimer.soundOn ? '알림음 끄기' : '알림음 켜기');
+  }
+
+  function toggleSound() {
+    restTimer.soundOn = !restTimer.soundOn;
+    saveTimerPrefs();
+    paintSoundBtn();
+    if (restTimer.soundOn) { primeAudio(); playRestChime(); }
+  }
+
+  /** 세트 체크 직후: ON이면 40초 시작, 그날 마지막 세트면 타이머 없이 완료만 */
+  function afterSetToggle(res, item, idx) {
+    if (!res) return;
+    if (res.wasOn) return;   // 해제(OFF)는 타이머를 건드리지 않음
+    if (res.allDone) {
+      closeRestTimer();
+      showToast('오늘 운동 완료! 수고했어요 💪');
+      return;
+    }
+    var name = item && item.name ? item.name : '운동';
+    startRestTimer(REST_SECONDS, name + ' ' + (idx + 1) + '세트 완료 · 휴식 중');
+  }
+
+  function showToast(msg) {
+    var el = $('sheet-toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.hidden = false;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () {
+      el.classList.remove('show');
+      el.hidden = true;
+    }, 2600);
+  }
+
   /* ---------- 이벤트 연결 ---------- */
   function bindEvents() {
     $('prev-month').addEventListener('click', function () {
@@ -553,6 +852,28 @@
 
     $('sheet-close').addEventListener('click', closeSheet);
     $('sheet-backdrop').addEventListener('click', closeSheet);
+
+    $('rest-plus').addEventListener('click', function () {
+      extendRestTimer(10);
+    });
+    $('rest-skip').addEventListener('click', closeRestTimer);
+    $('rest-close').addEventListener('click', closeRestTimer);
+    $('rest-again').addEventListener('click', function () {
+      primeAudio();
+      startRestTimer(REST_SECONDS, restTimer.lastLabel);
+    });
+    $('timer-quick').addEventListener('click', function () {
+      primeAudio();
+      startRestTimer(REST_SECONDS, '휴식 ' + REST_SECONDS + '초');
+    });
+    $('rest-sound').addEventListener('click', toggleSound);
+    $('rest-notify').addEventListener('click', requestNotifyPermission);
+
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible') updateRestTimer();
+    });
+    window.addEventListener('focus', updateRestTimer);
+    window.addEventListener('pageshow', updateRestTimer);
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && !$('sheet').hidden) closeSheet();
     });
@@ -659,6 +980,9 @@
 
   function boot() {
     loadLocal();
+    loadTimerPrefs();
+    paintSoundBtn();
+    refreshNotifyBtn();
     var done = function (data) {
       DATA = normalize(data);
       view.year = todayDate.getFullYear();

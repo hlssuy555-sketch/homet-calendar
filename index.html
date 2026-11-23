@@ -10,10 +10,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="default" />
 <meta name="apple-mobile-web-app-title" content="홈트달력" />
-<link rel="manifest" href="./manifest.json?v=10" />
+<link rel="manifest" href="./manifest.json?v=11" />
 <link rel="icon" href="./icon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
-<link rel="stylesheet" href="./style.css?v=10" />
+<link rel="stylesheet" href="./style.css?v=11" />
 </head>
 <body>
 <header class="app-header">
@@ -97,8 +97,33 @@
       <h2 id="sheet-title">11월 23일 (월)</h2>
       <p class="sheet-sub" id="sheet-sub">하체·코어 · 25~30분</p>
     </div>
-    <button class="close-btn" id="sheet-close" type="button" aria-label="닫기">✕</button>
+    <div class="sheet-head-actions">
+      <button class="timer-quick" id="timer-quick" type="button" aria-label="40초 휴식 타이머 시작" hidden>⏱ 40초</button>
+      <button class="close-btn" id="sheet-close" type="button" aria-label="닫기">✕</button>
+    </div>
   </header>
+
+  <section class="rest-timer" id="rest-timer" aria-live="polite" aria-label="휴식 타이머" hidden>
+    <div class="rest-timer-head">
+      <p class="rest-timer-label" id="rest-timer-label">휴식 중</p>
+      <div class="rest-timer-tools">
+        <button class="rest-icon-btn" id="rest-notify" type="button" hidden>알림 켜기</button>
+        <button class="rest-icon-btn rest-sound" id="rest-sound" type="button" aria-pressed="true" aria-label="알림음 끄기" title="알림음">🔔</button>
+        <button class="rest-icon-btn" id="rest-close" type="button" aria-label="타이머 닫기">✕</button>
+      </div>
+    </div>
+    <div class="rest-timer-main">
+      <span class="rest-time" id="rest-time">00:40</span>
+      <div class="rest-actions">
+        <button class="rest-plus-btn" id="rest-plus" type="button">+10초</button>
+        <button class="rest-skip-btn" id="rest-skip" type="button">건너뛰기</button>
+        <button class="rest-again-btn" id="rest-again" type="button" hidden>다시 40초</button>
+      </div>
+    </div>
+    <div class="rest-bar" id="rest-bar" role="progressbar" aria-label="휴식 남은 시간" aria-valuemin="0" aria-valuemax="40" aria-valuenow="40"><i class="rest-bar-fill" id="rest-bar-fill"></i></div>
+  </section>
+
+  <div class="sheet-toast" id="sheet-toast" role="status" hidden></div>
 
   <div class="sheet-body" id="sheet-body">
     <div class="status-row" role="group" aria-label="이 날짜 상태">
@@ -125,7 +150,7 @@
   </div>
 </section>
 
-<script src="./fallback.js?v=10"></script>
-<script src="./app.js?v=10"></script>
+<script src="./fallback.js?v=11"></script>
+<script src="./app.js?v=11"></script>
 </body>
 </html>
