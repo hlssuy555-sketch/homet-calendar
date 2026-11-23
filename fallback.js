@@ -351,12 +351,12 @@ window.__HOMET_FALLBACK__ = {
           "note": "어깨가 귀에 붙지 않게"
         },
         {
-          "id": "bw-inverted-row",
-          "name": "테이블 인버티드 로우",
-          "equipment": "맨몸 (튼튼한 테이블)",
+          "id": "bw-band-row",
+          "name": "풀업밴드 시티드 로우",
+          "equipment": "풀업밴드",
           "sets": 3,
-          "reps": "8~12회",
-          "note": "몸을 일직선으로, 가슴을 손 쪽으로"
+          "reps": "12~15회",
+          "note": "바닥에 앉아 발바닥에 밴드 걸고 배꼽 쪽으로 당기기"
         },
         {
           "id": "bw-superman-ytw",
