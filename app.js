@@ -903,12 +903,14 @@
     $('clear-day').addEventListener('click', function () {
       if (!selectedKey) return;
       if (!window.confirm('이 날짜 기록을 지울까요?')) return;
+      closeRestTimer();
       setLocalRecord(selectedKey, { status: 'none' });
       renderSheet(); renderHeader(); renderCalendar(); renderTodayCard();
     });
 
     $('reset-btn').addEventListener('click', function () {
       if (!window.confirm('이 기기에 저장한 기록을 모두 초기화할까요?')) return;
+      closeRestTimer();
       local.records = {};
       try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
       renderSheet(); renderHeader(); renderCalendar(); renderTodayCard();
