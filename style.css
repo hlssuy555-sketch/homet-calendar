@@ -257,6 +257,7 @@ h1 {
 
 .phase-bw { color: #7C2D12; background: #FFEDD5; }
 .phase-eq { color: #1E3A8A; background: #DBEAFE; }
+.phase-trip { color: #115E59; background: #CCFBF1; }
 
 .phase-line {
   margin: 8px 2px 0;
@@ -600,6 +601,16 @@ h1 {
   margin: 16px 0 8px;
 }
 .menu-head h3 { margin: 0; font-size: 13.5px; }
+.menu-period-note {
+  margin: -2px 0 10px;
+  padding: 7px 9px;
+  font-size: 11px;
+  line-height: 1.45;
+  color: #115E59;
+  background: #F0FDFA;
+  border: 1px solid #CCFBF1;
+  border-radius: 8px;
+}
 .set-progress { font-size: 11px; font-weight: 700; color: var(--brand); }
 
 .exercise-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }

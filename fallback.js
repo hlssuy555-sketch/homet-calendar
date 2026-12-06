@@ -279,6 +279,45 @@ window.__HOMET_FALLBACK__ = {
       "items": []
     }
   },
+  "custom_periods": [
+    {
+      "id": "trip-2026-12",
+      "from": "2026-12-07",
+      "to": "2026-12-11",
+      "weekdays_only": true,
+      "label": "출장 주간",
+      "phase_label": "출장 주간 · 가볍게",
+      "plan_key": "custom",
+      "short": [
+        "푸시업",
+        "스쿼트"
+      ],
+      "note": "출장 기간엔 운동보다 몸 푸는 느낌으로. 아침 출근 전이나 퇴근 후 10~15분.",
+      "menu": {
+        "title": "푸시업 · 스쿼트",
+        "goal": "출장 스트레칭 루틴",
+        "duration": "10~15분",
+        "items": [
+          {
+            "id": "trip-pushup",
+            "name": "푸시업",
+            "equipment": "맨몸",
+            "sets": 3,
+            "reps": "10~12회",
+            "note": "힘들면 무릎 대고 OK. 가슴·어깨 펴는 스트레칭 느낌으로"
+          },
+          {
+            "id": "trip-squat",
+            "name": "맨몸 스쿼트",
+            "equipment": "맨몸",
+            "sets": 3,
+            "reps": "15회",
+            "note": "깊이 욕심내지 말고 고관절·하체 푸는 느낌으로 천천히"
+          }
+        ]
+      }
+    }
+  ],
   "records": {},
   "bodyweight_only_until": "2026-12-06",
   "bodyweight_menus": {

@@ -87,6 +87,28 @@
     };
   }
 
+  function phaseClass(key) {
+    if (key === 'bodyweight') return 'phase-bw';
+    if (key === 'custom') return 'phase-trip';
+    return 'phase-eq';
+  }
+
+  /** 기간 한정 루틴 (예: 출장 주간 푸시업·스쿼트) — data.json 의 custom_periods */
+  function customPeriodFor(k) {
+    var list = (DATA && DATA.custom_periods) || [];
+    for (var i = 0; i < list.length; i++) {
+      var p = list[i];
+      if (!p || !p.from || !p.to) continue;
+      if (k < p.from || k > p.to) continue;
+      if (p.weekdays_only) {
+        var wd = dateFromKey(k).getDay();
+        if (wd === 0 || wd === 6) continue;
+      }
+      return p;
+    }
+    return null;
+  }
+
   function shortDate(k) {
     var p = String(k || '').split('-');
     if (p.length < 3) return k || '';
@@ -96,6 +118,21 @@
   function planInfoFor(dt) {
     var k = keyOfDate(dt);
     var wk = weekdayKey(dt);
+    var cp = customPeriodFor(k);
+    if (cp) {
+      var cpMenu = cp.menu || null;
+      return {
+        weekday: wk,
+        weekdayName: WEEKDAY_NAMES[(dt.getDay() + 6) % 7],
+        planKey: cp.plan_key || 'custom',
+        planLabel: (cpMenu && cpMenu.title) || cp.label || '푸시업·스쿼트',
+        menu: cpMenu,
+        phase: 'custom',
+        phaseLabel: cp.phase_label || cp.label || '기간 한정 루틴',
+        short: cp.short || (cpMenu && cpMenu.title ? splitShort(cpMenu.title) : null),
+        period: cp
+      };
+    }
     var planKey = (DATA.weekly_menu && DATA.weekly_menu[wk]) || 'rest';
     var phase = phaseInfo(k);
     var source = (phase.key === 'bodyweight' && DATA.bodyweight_menus) ? DATA.bodyweight_menus : DATA.menus;
@@ -176,12 +213,22 @@
     $('stat-rest').textContent = st.rest;
     $('stat-streak').textContent = computeStreak();
 
-    var tPhase = phaseInfo(todayKey);
-    $('routine-line').textContent = tPhase.label +
-      (tPhase.key === 'bodyweight' ? ' (' + shortDate(DATA.bodyweight_only_until) + '까지)' : '');
+    var tcp = customPeriodFor(todayKey);
+    if (tcp) {
+      $('routine-line').textContent = (tcp.phase_label || tcp.label || '기간 한정 루틴') +
+        ' (' + shortDate(tcp.from) + '~' + shortDate(tcp.to) + ')';
+    } else {
+      var tPhase = phaseInfo(todayKey);
+      $('routine-line').textContent = tPhase.label +
+        (tPhase.key === 'bodyweight' ? ' (' + shortDate(DATA.bodyweight_only_until) + '까지)' : '');
+    }
 
     var line = $('phase-line');
-    if (DATA.bodyweight_only_until) {
+    if (tcp) {
+      line.hidden = false;
+      line.textContent = (tcp.menu && tcp.menu.title ? tcp.menu.title : (tcp.label || '기간 한정 루틴')) +
+        ' 기간: ' + shortDate(tcp.from) + '~' + shortDate(tcp.to) + ' · 끝나면 정규 루틴으로';
+    } else if (DATA.bodyweight_only_until) {
       var from = DATA.start_date ? shortDate(DATA.start_date) : '';
       var until = shortDate(DATA.bodyweight_only_until);
       line.hidden = false;
@@ -321,7 +368,7 @@
       var phaseChip = $('today-phase');
       phaseChip.hidden = false;
       phaseChip.textContent = plan.phaseLabel;
-      phaseChip.className = 'phase-pill ' + (plan.phase === 'bodyweight' ? 'phase-bw' : 'phase-eq');
+      phaseChip.className = 'phase-pill ' + phaseClass(plan.phase);
     }
 
     btn.onclick = function () { openSheet(todayKey); };
@@ -374,7 +421,7 @@
     var subText = subParts.join(' · ') +
       (isBeforeStart(k) ? ' · ' + DATA.start_date + ' 시작 전' : '');
     $('sheet-sub').innerHTML =
-      '<span class="phase-pill ' + (plan.phase === 'bodyweight' ? 'phase-bw' : 'phase-eq') + '">' +
+      '<span class="phase-pill ' + phaseClass(plan.phase) + '">' +
       escapeHtml(plan.phaseLabel) + '</span> ' + escapeHtml(subText);
 
     var buttons = document.querySelectorAll('.status-btn');
@@ -401,6 +448,14 @@
     var menu = plan.menu || (DATA.menus ? DATA.menus.rest : null);
     var items = (menu && menu.items) || [];
     $('menu-title').textContent = menu ? (items.length ? menu.title + ' 코스' : menu.title) : '운동';
+    var periodNote = $('menu-period-note');
+    if (plan.period && plan.period.note) {
+      periodNote.hidden = false;
+      periodNote.textContent = plan.period.note;
+    } else {
+      periodNote.hidden = true;
+      periodNote.textContent = '';
+    }
     var recSets = (rec && rec.sets) || {};
     var list = $('exercise-list');
     list.innerHTML = '';
