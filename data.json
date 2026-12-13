@@ -314,10 +314,91 @@
           }
         ]
       }
+    },
+    {
+      "id": "bw-split-2026-12-push",
+      "from": "2026-12-14",
+      "to": "2026-12-18",
+      "weekdays": [
+        1,
+        3,
+        5
+      ],
+      "label": "맨몸 2분할 · 푸시업·하체",
+      "phase_label": "맨몸 2분할 주간 · 푸시업·하체",
+      "plan_key": "custom",
+      "short": [
+        "푸시업",
+        "하체"
+      ],
+      "note": "출장 복귀 후 1주는 운동보다 몸 푸는 느낌으로. 아침 출근 전이나 퇴근 후 10~15분.",
+      "menu": {
+        "title": "푸시업 · 하체",
+        "goal": "가벼운 맨몸 미는 날",
+        "duration": "10~15분",
+        "items": [
+          {
+            "id": "bwsplit-pushup",
+            "name": "푸시업",
+            "equipment": "맨몸",
+            "sets": 3,
+            "reps": "10~12회",
+            "note": "힘들면 무릎 대고 OK. 가슴·어깨 펴는 느낌으로"
+          },
+          {
+            "id": "bwsplit-push-squat",
+            "name": "맨몸 스쿼트",
+            "equipment": "맨몸",
+            "sets": 3,
+            "reps": "15회",
+            "note": "깊이 욕심내지 말고 고관절·하체 푸는 느낌으로 천천히"
+          }
+        ]
+      }
+    },
+    {
+      "id": "bw-split-2026-12-pull",
+      "from": "2026-12-14",
+      "to": "2026-12-18",
+      "weekdays": [
+        2,
+        4
+      ],
+      "label": "맨몸 2분할 · 턱걸이·하체",
+      "phase_label": "맨몸 2분할 주간 · 턱걸이·하체",
+      "plan_key": "custom",
+      "short": [
+        "턱걸이",
+        "하체"
+      ],
+      "note": "출장 복귀 후 1주는 운동보다 몸 푸는 느낌으로. 아침 출근 전이나 퇴근 후 10~15분.",
+      "menu": {
+        "title": "턱걸이 · 하체",
+        "goal": "가벼운 맨몸 당기는 날",
+        "duration": "10~15분",
+        "items": [
+          {
+            "id": "bwsplit-pullup",
+            "name": "풀업 (밴드·네거티브)",
+            "equipment": "풀업바 + 풀업밴드",
+            "sets": 3,
+            "reps": "3~6회",
+            "note": "밴드 보조 또는 천천히 내려오기만 해도 OK"
+          },
+          {
+            "id": "bwsplit-pull-squat",
+            "name": "맨몸 스쿼트",
+            "equipment": "맨몸",
+            "sets": 3,
+            "reps": "15회",
+            "note": "깊이 욕심내지 말고 고관절·하체 푸는 느낌으로 천천히"
+          }
+        ]
+      }
     }
   ],
   "records": {},
-  "bodyweight_only_until": "2026-12-06",
+  "bodyweight_only_until": "2026-12-20",
   "bodyweight_menus": {
     "push": {
       "title": "가슴·어깨·삼두",

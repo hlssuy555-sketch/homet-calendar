@@ -104,6 +104,10 @@
         var wd = dateFromKey(k).getDay();
         if (wd === 0 || wd === 6) continue;
       }
+      // 특정 요일만 쓰는 기간 루틴 (예: 월·수·금 푸시업, 화·목 턱걸이 번갈아)
+      if (p.weekdays && p.weekdays.length) {
+        if (p.weekdays.indexOf(dateFromKey(k).getDay()) === -1) continue;
+      }
       return p;
     }
     return null;
